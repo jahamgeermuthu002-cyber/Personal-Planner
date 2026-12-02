@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>My Money</title>
+<style>
+  :root {
+    --bg: #f4f7fa; --card: #ffffff; --text: #14212b; --muted: #6b7c8a;
+    --border: #e1e8ee; --accent: #0f9d8a; --accent-2: #1f78d1;
+    --income: #16a34a; --expense: #e5484d; --warn: #f59e0b; --input: #f8fafc;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0d141b; --card: #16202a; --text: #e8eef3; --muted: #8a9bab;
+    --border: #25323f; --accent: #2dd4bf; --accent-2: #5aa9f5;
+    --income: #4ade80; --expense: #fb7185; --warn: #fbbf24; --input: #101922;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  button, select, input {
+    font: inherit; color: var(--text); background: var(--input);
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
+  }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #04211d; border-color: var(--accent); font-weight: 600; }
+  button.chip.active { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
+  button.danger { color: var(--expense); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { padding: 12px; border-radius: 12px; background: var(--input); border: 1px solid var(--border); }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 20px; font-weight: 700; margin-top: 4px; word-break: break-word; }
+  .income { color: var(--income); } .expense { color: var(--expense); }
+  .chart-box { position: relative; height: 300px; margin-top: 12px; }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.amt { text-align: right; white-space: nowrap; }
+  .table-scroll { overflow-x: auto; }
+  .b-row { margin-bottom: 14px; }
+  .b-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .b-head input { width: 110px; padding: 6px 8px; }
+  .bar { height: 10px; background: var(--input); border: 1px solid var(--border); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 99px; transition: width .3s; }
+  .ok { background: var(--income); } .near { background: var(--warn); } .over { background: var(--expense); }
+  .b-row.is-over .b-head .name { color: var(--expense); font-weight: 700; }
+  .over-text { color: var(--expense); font-weight: 600; font-size: 13px; }
+  #login { max-width: 380px; margin: 12vh auto 0; }
+  #login input { width: 100%; margin-bottom: 10px; }
+  .err { color: var(--expense); font-size: 13px; min-height: 18px; }
+  .hidden { display: none !important; }
+  @media (max-width: 560px) { .grid3 { grid-template-columns: 1fr; } .chart-box { height: 260px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ LOGIN ============ -->
+  <div id="login" class="card hidden">
+    <h1 style="margin-bottom:6px">My Money</h1>
+    <p class="muted" style="margin-top:0">Private. Sign in to continue.</p>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+    <div id="loginErr" class="err"></div>
+    <button id="loginBtn" class="primary" style="width:100%">Sign in</button>
+    <div style="margin-top:12px; text-align:right"><button id="themeBtn2" class="chip">Theme</button></div>
+  </div>
+
+  <!-- ============ APP ============ -->
+  <div id="app" class="hidden">
+    <header>
+      <h1>My Money</h1>
+      <div class="row">
+        <span id="rateLabel" class="muted"></span>
+        <button id="themeBtn">Theme</button>
+        <button id="signOutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <!-- Summary + chart -->
+    <div class="card">
+      <h2>Income vs Expenses</h2>
+      <div class="row" id="rangeBtns">
+        <button class="chip" data-range="week">Weekly</button>
+        <button class="chip" data-range="month">Monthly</button>
+        <button class="chip" data-range="6m">Last 6 months</button>
+        <button class="chip" data-range="custom">Custom</button>
+      </div>
+      <div id="customRow" class="row hidden" style="margin-top:8px">
+        <label class="muted">From <input type="date" id="fromDate"></label>
+        <label class="muted">To <input type="date" id="toDate"></label>
+      </div>
+      <div id="rangeText" class="muted" style="margin:10px 0"></div>
+      <div class="grid3">
+        <div class="stat"><div class="label">Income</div><div class="value income" id="sInc">0</div></div>
+        <div class="stat"><div class="label">Expenses</div><div class="value expense" id="sExp">0</div></div>
+        <div class="stat"><div class="label">Balance</div><div class="value" id="sBal">0</div></div>
+      </div>
+      <div class="chart-box"><canvas id="chart"></canvas></div>
+      <div class="muted" style="margin-top:8px">All totals are in AED. INR entries are converted at the live rate.</div>
+    </div>
+
+    <!-- Add transaction -->
+    <div class="card">
+      <h2>Add transaction</h2>
+      <form id="txForm" class="form-grid">
+        <select id="fType"><option value="expense">Expense</option><option value="income">Income</option></select>
+        <input id="fAmount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" required>
+        <select id="fCur"><option>AED</option><option>INR</option></select>
+        <select id="fCat"></select>
+        <input id="fDate" type="date" required>
+        <input id="fNote" type="text" placeholder="Note (optional)" class="full">
+        <button class="primary full" type="submit">Add</button>
+      </form>
+    </div>
+
+    <!-- Budgets -->
+    <div class="card">
+      <h2>Monthly budgets <span class="muted" id="budgetMonth"></span></h2>
+      <div id="budgets"></div>
+      <div class="muted">Budgets are in AED. Under 80% green, 80% to 100% orange, over budget red.</div>
+    </div>
+
+    <!-- Transactions -->
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px">
+        <h2 style="margin:0">Transactions in selected range</h2>
+        <div class="row">
+          <button id="expCsv">Export CSV</button>
+          <button id="expJson">Export JSON</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Date</th><th>Category</th><th>Note</th><th style="text-align:right">Amount</th><th></th></tr></thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+      <div id="txEmpty" class="muted hidden" style="padding:10px 0">No transactions in this range.</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, setDoc, onSnapshot, query, orderBy }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===================================================================
+   1) FIREBASE CONFIG
+   =================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyA9x_hw9Hr3ZTC0hXUn5W3mgHib04AzECE",
+  authDomain: "notebook-fd106.firebaseapp.com",
+  projectId: "notebook-fd106",
+  storageBucket: "notebook-fd106.firebasestorage.app",
+  messagingSenderId: "795172424956",
+  appId: "1:795172424956:web:c9641fa74e4900171bdb79",
+  measurementId: "G-KTBYYMVZL4"
+};
+
+/* 2) Edit these category lists any time */
+const EXPENSE_CATS = ["Food", "Transport", "Rent", "Bills", "Shopping", "Health", "Entertainment", "Other"];
+const INCOME_CATS  = ["Salary", "Business", "Other income"];
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const fmtDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const money = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- state ---------- */
+let uid = null, txs = [], budgets = {}, rate = parseFloat(store.get("aedInr")) || 22.7;
+let range = store.get("range") || "month";
+let unsubTx = null, unsubBudget = null, chart = null, signedIn = false;
+
+/* ---------- theme (auto / light / dark) ---------- */
+function applyTheme() {
+  const pref = store.get("theme") || "auto";
+  const dark = pref === "dark" || (pref === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const label = pref === "auto" ? "Auto" : dark ? "Dark" : "Light";
+  $("themeBtn").textContent = $("themeBtn2").textContent = "Theme: " + label;
+  if (signedIn) renderChart();
+}
+function cycleTheme() {
+  const order = ["auto", "light", "dark"];
+  const cur = store.get("theme") || "auto";
+  store.set("theme", order[(order.indexOf(cur) + 1) % 3]);
+  applyTheme();
+}
+$("themeBtn").onclick = $("themeBtn2").onclick = cycleTheme;
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applyTheme);
+
+/* ---------- live INR rate ---------- */
+async function loadRate() {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/AED");
+    const data = await res.json();
+    if (data && data.rates && data.rates.INR) {
+      rate = data.rates.INR;
+      store.set("aedInr", rate);
+    }
+  } catch (e) { /* keep saved / default rate */ }
+  $("rateLabel").textContent = `1 AED = ${rate.toFixed(2)} INR`;
+  if (signedIn) renderAll();
+}
+const toAED = t => t.currency === "INR" ? t.amount / rate : t.amount;
+
+/* ---------- auth ---------- */
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  try {
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  } catch (e) {
+    $("loginErr").textContent = "Sign in failed. Check your email and password.";
+  }
+};
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+$("signOutBtn").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  if (user) {
+    uid = user.uid; signedIn = true;
+    $("login").classList.add("hidden");
+    $("app").classList.remove("hidden");
+    $("password").value = "";
+    startListeners();
+    loadRate();
+  } else {
+    uid = null; signedIn = false; txs = []; budgets = {};
+    unsubTx && unsubTx(); unsubBudget && unsubBudget();
+    $("app").classList.add("hidden");
+    $("login").classList.remove("hidden");
+  }
+});
+
+/* ---------- Firestore listeners ---------- */
+function startListeners() {
+  unsubTx && unsubTx(); unsubBudget && unsubBudget();
+  const q = query(collection(db, "users", uid, "transactions"), orderBy("date", "desc"));
+  unsubTx = onSnapshot(q, snap => {
+    txs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAll();
+  });
+  unsubBudget = onSnapshot(doc(db, "users", uid, "meta", "budgets"), snap => {
+    budgets = snap.exists() ? snap.data() : {};
+    renderBudgets();
+  });
+}
+
+/* ---------- add / delete ---------- */
+function fillCats() {
+  const list = $("fType").value === "income" ? INCOME_CATS : EXPENSE_CATS;
+  $("fCat").innerHTML = list.map(c => `<option>${c}</option>`).join("");
+}
+$("fType").onchange = fillCats;
+fillCats();
+$("fDate").value = fmtDate(new Date());
+
+$("txForm").onsubmit = async e => {
+  e.preventDefault();
+  const amount = parseFloat($("fAmount").value);
+  if (!(amount > 0)) return;
+  await addDoc(collection(db, "users", uid, "transactions"), {
+    type: $("fType").value,
+    amount,
+    currency: $("fCur").value,
+    category: $("fCat").value,
+    date: $("fDate").value,
+    note: $("fNote").value.trim(),
+    createdAt: Date.now()
+  });
+  $("fAmount").value = ""; $("fNote").value = "";
+};
+async function deleteTx(id) {
+  if (confirm("Delete this transaction?")) await deleteDoc(doc(db, "users", uid, "transactions", id));
+}
+
+/* ---------- date range ---------- */
+function getRange() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  let from, to;
+  if (range === "week") {
+    to = today; from = new Date(today); from.setDate(from.getDate() - 6);
+  } else if (range === "month") {
+    from = new Date(today.getFullYear(), today.getMonth(), 1);
+    to = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+  } else if (range === "6m") {
+    from = new Date(today.getFullYear(), today.getMonth() - 5, 1);
+    to = today;
+  } else {
+    from = parseDate($("fromDate").value || fmtDate(today));
+    to = parseDate($("toDate").value || fmtDate(today));
+    if (from > to) [from, to] = [to, from];
+  }
+  return { from: fmtDate(from), to: fmtDate(to) };
+}
+document.querySelectorAll("#rangeBtns button").forEach(b => {
+  b.onclick = () => {
+    range = b.dataset.range; store.set("range", range);
+    renderAll();
+  };
+});
+$("fromDate").onchange = $("toDate").onchange = renderAll;
+{
+  const t = new Date();
+  $("fromDate").value = fmtDate(new Date(t.getFullYear(), t.getMonth(), 1));
+  $("toDate").value = fmtDate(t);
+}
+
+/* ---------- render ---------- */
+function renderAll() {
+  document.querySelectorAll("#rangeBtns button").forEach(b => b.classList.toggle("active", b.dataset.range === range));
+  $("customRow").classList.toggle("hidden", range !== "custom");
+  const { from, to } = getRange();
+  $("rangeText").textContent = `${from} to ${to}`;
+
+  const inRange = txs.filter(t => t.date >= from && t.date <= to);
+  let inc = 0, exp = 0;
+  inRange.forEach(t => { t.type === "income" ? inc += toAED(t) : exp += toAED(t); });
+  $("sInc").textContent = "AED " + money(inc);
+  $("sExp").textContent = "AED " + money(exp);
+  const bal = inc - exp;
+  $("sBal").textContent = "AED " + money(bal);
+  $("sBal").className = "value " + (bal >= 0 ? "income" : "expense");
+
+  renderChart();
+  renderBudgets();
+  renderTable(inRange);
+}
+
+function renderChart() {
+  if (typeof Chart === "undefined") return;
+  const { from, to } = getRange();
+  const start = parseDate(from), end = parseDate(to);
+  const days = Math.round((end - start) / 864e5) + 1;
+  const monthly = days > 62;
+  const keyOf = ds => monthly ? ds.slice(0, 7) : ds;
+
+  const keys = [], inc = {}, exp = {};
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const k = keyOf(fmtDate(d));
+    if (!(k in inc)) { keys.push(k); inc[k] = 0; exp[k] = 0; }
+  }
+  txs.forEach(t => {
+    if (t.date < from || t.date > to) return;
+    const k = keyOf(t.date);
+    t.type === "income" ? inc[k] += toAED(t) : exp[k] += toAED(t);
+  });
+  const labels = keys.map(k => monthly
+    ? parseDate(k + "-01").toLocaleDateString("en-GB", { month: "short", year: "2-digit" })
+    : parseDate(k).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+
+  const text = cssVar("--text"), grid = cssVar("--border");
+  if (chart) chart.destroy();
+  chart = new Chart($("chart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Income", data: keys.map(k => +inc[k].toFixed(2)), backgroundColor: cssVar("--income"), borderRadius: 4 },
+        { label: "Expenses", data: keys.map(k => +exp[k].toFixed(2)), backgroundColor: cssVar("--expense"), borderRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: text } } },
+      scales: {
+        x: { ticks: { color: text, maxRotation: 60, autoSkip: true }, grid: { color: grid } },
+        y: { ticks: { color: text }, grid: { color: grid }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderBudgets() {
+  const box = $("budgets");
+  if (box.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  const monthKey = fmtDate(new Date()).slice(0, 7);
+  $("budgetMonth").textContent = "(" + new Date().toLocaleDateString("en-GB", { month: "long", year: "numeric" }) + ")";
+
+  const spent = {};
+  txs.forEach(t => {
+    if (t.type === "expense" && t.date.slice(0, 7) === monthKey) {
+      spent[t.category] = (spent[t.category] || 0) + toAED(t);
+    }
+  });
+
+  box.innerHTML = EXPENSE_CATS.map(cat => {
+    const b = Number(budgets[cat]) || 0;
+    const s = spent[cat] || 0;
+    const pct = b > 0 ? (s / b) * 100 : 0;
+    const cls = pct > 100 ? "over" : pct >= 80 ? "near" : "ok";
+    let status = `<span class="muted">Spent AED ${money(s)}${b ? " / " + money(b) : ""}</span>`;
+    if (b > 0 && s > b) status = `<span class="over-text">Over by AED ${money(s - b)} (spent ${money(s)} / ${money(b)})</span>`;
+    return `<div class="b-row ${pct > 100 ? "is-over" : ""}">
+      <div class="b-head">
+        <span class="name">${cat}</span>
+        <label class="muted">Budget AED <input type="number" min="0" step="1" data-cat="${cat}" value="${b || ""}" placeholder="0"></label>
+      </div>
+      <div class="bar"><div class="${cls}" style="width:${Math.min(pct, 100)}%"></div></div>
+      <div style="margin-top:4px">${status}</div>
+    </div>`;
+  }).join("");
+
+  box.querySelectorAll("input[data-cat]").forEach(inp => {
+    inp.onchange = async () => {
+      const v = parseFloat(inp.value);
+      await setDoc(doc(db, "users", uid, "meta", "budgets"), { [inp.dataset.cat]: v > 0 ? v : 0 }, { merge: true });
+    };
+  });
+}
+
+function renderTable(list) {
+  const body = $("txBody");
+  body.innerHTML = "";
+  $("txEmpty").classList.toggle("hidden", list.length > 0);
+  list.slice(0, 100).forEach(t => {
+    const tr = document.createElement("tr");
+    const sign = t.type === "income" ? "+" : "-";
+    const inrNote = t.currency === "INR" ? ` <span class="muted">(≈ AED ${money(toAED(t))})</span>` : "";
+    const cells = [t.date, t.category, t.note || ""];
+    cells.forEach(txt => { const td = document.createElement("td"); td.textContent = txt; tr.appendChild(td); });
+    const amt = document.createElement("td");
+    amt.className = "amt " + (t.type === "income" ? "income" : "expense");
+    amt.innerHTML = `${sign} ${t.currency} ${money(t.amount)}${inrNote}`;
+    tr.appendChild(amt);
+    const act = document.createElement("td");
+    const del = document.createElement("button");
+    del.textContent = "Delete"; del.className = "danger";
+    del.onclick = () => deleteTx(t.id);
+    act.appendChild(del); tr.appendChild(act);
+    body.appendChild(tr);
+  });
+}
+
+/* ---------- export backup ---------- */
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("expJson").onclick = () => {
+  const clean = txs.map(({ id, ...rest }) => rest);
+  download(`my-money-${fmtDate(new Date())}.json`, JSON.stringify({ transactions: clean, budgets }, null, 2), "application/json");
+};
+$("expCsv").onclick = () => {
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["date", "type", "category", "amount", "currency", "amount_AED_at_today_rate", "note"]];
+  txs.forEach(t => rows.push([t.date, t.type, t.category, t.amount, t.currency, toAED(t).toFixed(2), t.note || ""]));
+  download(`my-money-${fmtDate(new Date())}.csv`, rows.map(r => r.map(q).join(",")).join("\n"), "text/csv");
+};
+
+applyTheme();
+</script>
+</body>
+</html>
